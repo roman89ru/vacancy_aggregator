@@ -1,0 +1,10 @@
+venv/
+pycache/
+collectors/pycache/
+*.py[cod]
+vacancies.db
+*.db
+.env
+.vscode/
+.DS_Store
+Thumbs.db

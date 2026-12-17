@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobHub — Агрегатор вакансий</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f3f4f6; color: #1f2937; }
+        header { background: #1e293b; color: white; padding: 20px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+        .header-inner { display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+        .logo span { color: #38bdf8; }
+        .btn-refresh { background: #0ea5e9; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-refresh:hover { background: #0284c7; }
+
+        .search-hero { background: white; padding: 24px; border-radius: 12px; margin-top: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); display: flex; gap: 12px; }
+        .search-hero input { flex: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+        .btn-primary { background: #2563eb; color: white; border: none; padding: 12px 28px; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .btn-primary:hover { background: #1d4ed8; }
+
+        .main-grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; margin-top: 24px; margin-bottom: 40px; }
+        @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .sidebar { background: white; padding: 20px; border-radius: 12px; height: fit-content; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .filter-group { margin-bottom: 20px; }
+        .filter-title { font-weight: 600; font-size: 14px; color: #475569; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .filter-group select, .filter-group input[type="number"] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
+        .btn-reset { width: 100%; background: #f1f5f9; color: #475569; border: none; padding: 10px; border-radius: 8px; font-weight: 500; cursor: pointer; }
+        .btn-reset:hover { background: #e2e8f0; }
+
+        .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+        .results-count { font-size: 16px; font-weight: 600; color: #334155; }
+        .sort-select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: white; color: #1e293b; font-weight: 500; cursor: pointer; }
+        
+        .card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        .card-title { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0; }
+        .card-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .salary { font-size: 16px; font-weight: 600; color: #059669; }
+        .salary-empty { font-size: 14px; color: #94a3b8; }
+        .badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+        .badge-hh { background: #fee2e2; color: #b91c1c; }
+        .badge-trudvsem { background: #dbeafe; color: #1d4ed8; }
+        .btn-open { text-decoration: none; background: #eff6ff; color: #2563eb; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+        .btn-open:hover { background: #dbeafe; }
+
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 24px; }
+        .btn-page { background: white; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .btn-page:disabled { opacity: 0.4; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container header-inner">
+            <div class="logo">Job<span>Hub</span> — Агрегатор вакансий</div>
+            <button class="btn-refresh" onclick="triggerCollect()">↻ Обновить базу вакансий</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="search-hero">
+            <input type="text" id="searchInput" placeholder="Поиск по всей базе вакансий (например: водитель, инженер, python, врач)..." onkeyup="if(event.key==='Enter') applyFilters(1)">
+            <button class="btn-primary" onclick="applyFilters(1)">Найти вакансии</button>
+        </div>
+
+        <div class="main-grid">
+            <aside class="sidebar">
+                <div class="filter-group">
+                    <div class="filter-title">Площадка (Источник)</div>
+                    <select id="sourceFilter" onchange="applyFilters(1)">
+                        <option value="all">Все площадки</option>
+                        <option value="trudvsem">Работа России (trudvsem)</option>
+                        <option value="hh">HeadHunter (hh.ru)</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-title">Зарплата от (руб.)</div>
+                    <input type="number" id="salaryFilter" placeholder="Например: 50000" step="5000" onchange="applyFilters(1)">
+                </div>
+
+                <div class="filter-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="onlySalaryFilter" onchange="applyFilters(1)">
+                        Только с указанной зарплатой
+                    </label>
+                </div>
+
+                <button class="btn-reset" onclick="resetFilters()">Сбросить фильтры</button>
+            </aside>
+
+            <main>
+                <div class="results-header">
+                    <div class="results-count" id="statusText">Загрузка витрины вакансий...</div>
+                    <select id="sortSelect" class="sort-select" onchange="applyFilters(1)">
+                        <option value="newest">Сортировка: сначала новые</option>
+                        <option value="salary_desc">Зарплата: от большей к меньшей</option>
+                        <option value="salary_asc">Зарплата: от меньшей к большей</option>
+                    </select>
+                </div>
+                <div id="vacanciesList"></div>
+                <div class="pagination" id="paginationControls"></div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+
+        async function applyFilters(page = 1) {
+            currentPage = page;
+            const q = document.getElementById('searchInput').value;
+            const source = document.getElementById('sourceFilter').value;
+            const minSalary = document.getElementById('salaryFilter').value || 0;
+            const onlySalary = document.getElementById('onlySalaryFilter').checked;
+            const sort = document.getElementById('sortSelect').value;
+
+            const url = `/api/vacancies?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&min_salary=${minSalary}&only_salary=${onlySalary}&sort=${encodeURIComponent(sort)}&page=${page}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            document.getElementById('statusText').innerText = `Всего найдено: ${data.total} (страница ${data.page} из ${data.total_pages})`;
+            const list = document.getElementById('vacanciesList');
+            list.innerHTML = '';
+
+            if (data.items.length === 0) {
+                list.innerHTML = '<div class="card">По выбранным фильтрам вакансий не найдено.</div>';
+                document.getElementById('paginationControls').innerHTML = '';
+                return;
+            }
+
+            data.items.forEach(vac => {
+                const hasSal = vac.salary && vac.salary !== '-' && vac.salary !== '0';
+                const salaryHtml = hasSal
+                    ? `<span class="salary">${vac.salary}</span>`
+                    : `<span class="salary-empty">Зарплата не указана</span>`;
+
+                const sourceLabel = vac.source === 'trudvsem' ? 'Работа России' : 'HeadHunter';
+                const badgeClass = vac.source === 'trudvsem' ? 'badge-trudvsem' : 'badge-hh';
+
+                list.innerHTML += `
+                    <div class="card">
+                        <div>
+                            <div class="card-title">${vac.title || 'Без названия'}</div>
+                            <div class="card-meta">
+                                ${salaryHtml}
+                                <span class="badge ${badgeClass}">${sourceLabel}</span>
+                            </div>
+                        </div>
+                        <a class="btn-open" href="${vac.link}" target="_blank">Откликнуться →</a>
+                    </div>
+                `;
+            });
+
+            document.getElementById('paginationControls').innerHTML = `
+                <button class="btn-page" ${data.page <= 1 ? 'disabled' : ''} onclick="applyFilters(${data.page - 1})">← Назад</button>
+                <span>Страница ${data.page} из ${data.total_pages}</span>
+                <button class="btn-page" ${data.page >= data.total_pages ? 'disabled' : ''} onclick="applyFilters(${data.page + 1})">Вперед →</button>
+            `;
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('sourceFilter').value = 'all';
+            document.getElementById('salaryFilter').value = '';
+            document.getElementById('onlySalaryFilter').checked = false;
+document.getElementById('sortSelect').value = 'newest';
+applyFilters(1);
+}
+        async function triggerCollect() {
+            const q = document.getElementById('searchInput').value;
+            document.getElementById('statusText').innerText = 'Загрузка запущена! Новые вакансии будут появляться прямо сейчас...';
+            await fetch(`/api/collect?q=${encodeURIComponent(q)}`, { method: 'POST' });
+
+            let checks = 0;
+            const timer = setInterval(() => {
+                applyFilters(currentPage);
+                checks++;
+                if (checks >= 6) clearInterval(timer);
+            }, 2500);
+        }
+
+        applyFilters(1);
+    </script>
+</body>
+</html>
